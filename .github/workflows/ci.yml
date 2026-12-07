@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  example:
+    name: example (node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: examples/github-mcp/package-lock.json
+      - name: Install
+        working-directory: examples/github-mcp
+        run: npm ci
+      - name: Build
+        working-directory: examples/github-mcp
+        run: npm run build
+      - name: MCP handshake
+        working-directory: examples/github-mcp
+        run: node ../../scripts/mcp-smoke-test.mjs dist/index.js
+
+  scaffold:
+    name: scaffold from template
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: examples/github-mcp/package-lock.json
+      - name: Generate
+        shell: pwsh
+        run: ./scripts/New-McpServer.ps1 ci-mcp -Tools "alpha,beta" -Path ./ci-mcp
+      - name: Install and build
+        working-directory: ci-mcp
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+      - name: MCP handshake
+        working-directory: ci-mcp
+        run: node ../scripts/mcp-smoke-test.mjs dist/index.js
